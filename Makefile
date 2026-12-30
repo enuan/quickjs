@@ -347,6 +347,9 @@ run-test262$(EXE): $(OBJDIR)/run-test262.o $(QJS_LIB_OBJS)
 tests/test_source_map$(EXE): $(OBJDIR)/tests/test_source_map.o $(QJS_LIB_OBJS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
+tests/test_bytecode_oom$(EXE): $(OBJDIR)/tests/test_bytecode_oom.o $(QJS_LIB_OBJS)
+	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
+
 run-test262-debug: $(patsubst %.o, %.debug.o, $(OBJDIR)/run-test262.o $(QJS_LIB_OBJS))
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
@@ -386,7 +389,7 @@ clean:
 	rm -f repl.c out.c
 	rm -f *.a *.o *.d *~ unicode_gen regexp_test fuzz_eval fuzz_compile fuzz_regexp $(PROGS)
 	rm -f hello.c test_fib.c
-	rm -f examples/*.so tests/*.so tests/test_source_map$(EXE)
+	rm -f examples/*.so tests/*.so tests/test_source_map$(EXE) tests/test_bytecode_oom$(EXE)
 	rm -rf $(OBJDIR)/ *.dSYM/ qjs-debug$(EXE)
 	rm -rf run-test262-debug$(EXE)
 	rm -f run_octane run_sunspider_like
@@ -469,8 +472,9 @@ ifdef CONFIG_SHARED_LIBS
 test: tests/bjson.so examples/point.so
 endif
 
-test: qjs$(EXE) tests/test_source_map$(EXE)
+test: qjs$(EXE) tests/test_source_map$(EXE) tests/test_bytecode_oom$(EXE)
 	$(WINE) ./tests/test_source_map$(EXE)
+	$(WINE) ./tests/test_bytecode_oom$(EXE)
 	$(WINE) ./qjs$(EXE) tests/test_closure.js
 	$(WINE) ./qjs$(EXE) tests/test_language.js
 	$(WINE) ./qjs$(EXE) --std tests/test_builtin.js

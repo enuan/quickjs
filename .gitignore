@@ -30,3 +30,4 @@ run_octane
 run_sunspider_like
 libwinpthread*.dll
 tests/test_source_map
+tests/test_bytecode_oom

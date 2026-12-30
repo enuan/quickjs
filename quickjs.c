@@ -39248,8 +39248,12 @@ static int bc_put_atom(BCWriterState *s, JSAtom atom)
     if (__JS_AtomIsTaggedInt(atom)) {
         v = (__JS_AtomToUInt32(atom) << 1) | 1;
     } else {
-        if (bc_atom_to_idx(s, &v, atom))
+        if (bc_atom_to_idx(s, &v, atom)) {
+            /* the callers do not check the result: record the failure
+               for JS_WriteObjectAtoms() */
+            s->dbuf.error = TRUE;
             return -1;
+        }
         v <<= 1;
     }
     bc_put_leb128(s, v);
@@ -39890,7 +39894,11 @@ static int JS_WriteObjectAtoms(BCWriterState *s)
         JSAtomStruct *p = rt->atom_array[s->idx_to_atom[i]];
         JS_WriteString(s, p);
     }
-    /* XXX: should check for OOM in above phase */
+    /* a write that cannot allocate is dropped and the following ones
+       still succeed when they fit: without this check the object data
+       ('dbuf1') or the atom table would be returned with missing bytes */
+    if (dbuf_error(&dbuf1) || dbuf_error(&s->dbuf))
+        goto fail;
 
     /* move the atoms at the start */
     /* XXX: could just append dbuf1 data, but it uses more memory if
@@ -39905,6 +39913,7 @@ static int JS_WriteObjectAtoms(BCWriterState *s)
     s->dbuf = dbuf1;
     return 0;
  fail:
+    JS_ThrowOutOfMemory(s->ctx);
     dbuf_free(&dbuf1);
     return -1;
 }
@@ -40652,6 +40661,16 @@ static JSValue JS_ReadModule(BCReaderState *s)
     return obj;
  fail:
     if (m) {
+        /* an array allocation may have failed after its count was read */
+        if (!m->req_module_entries)
+            m->req_module_entries_count = 0;
+        if (!m->export_entries)
+            m->export_entries_count = 0;
+        if (!m->import_entries)
+            m->import_entries_count = 0;
+        /* free 'obj' and the reference of ctx->loaded_modules: a
+           partially read module must not be found by a later import */
+        JS_FreeValue(ctx, JS_MKPTR(JS_TAG_MODULE, m));
         JS_FreeValue(ctx, JS_MKPTR(JS_TAG_MODULE, m));
     }
     return JS_EXCEPTION;

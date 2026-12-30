@@ -25,8 +25,17 @@ the `quicktape` branch.
    syntax errors are remapped. See "Source maps" in `doc/quickjs.texi`.
 2. **UTF-16 columns**: column numbers count UTF-16 code units, like JS
    strings, editors and source maps. Upstream counts code points.
+3. **Bytecode serialization under memory pressure** (`quickjs.c`). quicktape
+   keeps the output of `JS_WriteObject()` and reads it back in other
+   contexts, compiling the source again when the read fails:
+   - `JS_WriteObject()` fails when one of its writes could not allocate.
+     Upstream drops that write and returns a buffer with missing bytes;
+   - a module that `JS_ReadObject()` fails to read is freed. Upstream leaves
+     it, partially initialized, in the list of the loaded modules, where
+     the garbage collector and the next import of that name find it.
 
-Tests: `tests/test_source_map.c`, run by `make test`.
+Tests: `tests/test_source_map.c` and `tests/test_bytecode_oom.c`, run by
+`make test`.
 
 ## Updating from upstream
 
